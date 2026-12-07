@@ -1,6 +1,7 @@
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
 import { getNibblerTool } from './nibbler';
+import { buildConfigArgs } from './login-config';
 import { promises as fs } from "fs";
 
 function CreateNibblerArgs() {
@@ -50,7 +51,7 @@ function CreateNibblerArgs() {
 (async () => {
   try {
     const nibbler = await getNibblerTool();
-    const args = CreateNibblerArgs();
+    const args = [...CreateNibblerArgs(), ...await buildConfigArgs()];
 
     await exec.exec(nibbler, args);
 

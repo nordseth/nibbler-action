@@ -47,6 +47,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          npm test
       - name: login to ghcr.io
         uses: ./login
         with:

@@ -11,9 +11,11 @@ inputs:
     description: 'password for registry'
     required: true
   nibbler-version:
-    description: 'version of nibbler to use'
+    description: 'Deprecated: login no longer downloads or runs Nibbler'
     default: '1.16.2'
-    required: true
+    required: false
 runs:
   using: 'node24'
   main: '../dist/login/index.js'
+  post: '../dist/login/post.js'
+  post-if: always()

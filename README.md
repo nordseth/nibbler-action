@@ -8,7 +8,7 @@ The repo has three actions:
 | Action | What it does |
 | --- | --- |
 | `nordseth/nibbler-action@main` | Downloads Nibbler, builds the image and pushes it |
-| `nordseth/nibbler-action/login@main` | Logs Nibbler in to a registry (writes the docker config) |
+| `nordseth/nibbler-action/login@main` | Stores registry credentials for Nibbler builds in this job |
 | `nordseth/nibbler-action/metadata@main` | Generates image tags and OCI labels from the event and ref |
 
 ## Example
@@ -81,7 +81,15 @@ Output: `image-digest`, the digest of the pushed image.
 | `registry` | yes | Registry to log in to |
 | `username` | yes | Username |
 | `password` | yes | Password or token |
-| `nibbler-version` | no | Nibbler version to download (default `1.16.2`) |
+| `nibbler-version` | no | Deprecated for login: accepted for compatibility but ignored |
+
+Use one login step per registry before building. Later logins preserve other registries and
+replace credentials for the same registry. Login masks the password and encoded credential
+and writes them without running a child command. The build action passes the private
+`config.json` under `RUNNER_TEMP` directly to Nibbler with `--docker-config`. It does not merge
+with or overwrite `~/.docker/config.json`, or change `DOCKER_CONFIG` for other tools.
+The login post-step removes the private directory at job end, including after a failed build.
+Without a login step, builds keep Nibbler's normal credential lookup.
 
 ### metadata
 
