@@ -29,6 +29,9 @@ inputs:
     description: 'version of nibbler to use'
     default: '1.16.2'
     required: true
+  nibbler-sha256:
+    description: 'Trusted SHA-256 of the platform-specific release archive (required for versions without a bundled pin)'
+    required: false
 outputs:
   image-digest: 
     description: 'digest of image built'

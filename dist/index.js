@@ -21270,14 +21270,14 @@ var require_detect_libc = __commonJS({
       }
       return commandOut;
     };
-    var GLIBC = "glibc";
+    var GLIBC2 = "glibc";
     var RE_GLIBC_VERSION = /LIBC[a-z0-9 \-).]*?(\d+\.\d+)/i;
     var MUSL2 = "musl";
     var isFileMusl = (f) => f.includes("libc.musl-") || f.includes("ld-musl-");
     var familyFromReport = () => {
       const report = getReport();
       if (report.header && report.header.glibcVersionRuntime) {
-        return GLIBC;
+        return GLIBC2;
       }
       if (Array.isArray(report.sharedObjects)) {
         if (report.sharedObjects.some(isFileMusl)) {
@@ -21288,8 +21288,8 @@ var require_detect_libc = __commonJS({
     };
     var familyFromCommand = (out) => {
       const [getconf, ldd1] = out.split(/[\r\n]+/);
-      if (getconf && getconf.includes(GLIBC)) {
-        return GLIBC;
+      if (getconf && getconf.includes(GLIBC2)) {
+        return GLIBC2;
       }
       if (ldd1 && ldd1.includes(MUSL2)) {
         return MUSL2;
@@ -21301,7 +21301,7 @@ var require_detect_libc = __commonJS({
         if (path5.includes("/ld-musl-")) {
           return MUSL2;
         } else if (path5.includes("/ld-linux-")) {
-          return GLIBC;
+          return GLIBC2;
         }
       }
       return null;
@@ -21312,7 +21312,7 @@ var require_detect_libc = __commonJS({
         return MUSL2;
       }
       if (content.includes("GNU C Library")) {
-        return GLIBC;
+        return GLIBC2;
       }
       return null;
     };
@@ -21400,8 +21400,8 @@ var require_detect_libc = __commonJS({
       }
       return family2;
     };
-    var isNonGlibcLinux = async () => isLinux() && await family() !== GLIBC;
-    var isNonGlibcLinuxSync = () => isLinux() && familySync2() !== GLIBC;
+    var isNonGlibcLinux = async () => isLinux() && await family() !== GLIBC2;
+    var isNonGlibcLinuxSync = () => isLinux() && familySync2() !== GLIBC2;
     var versionFromFilesystem = async () => {
       if (cachedVersionFilesystem !== void 0) {
         return cachedVersionFilesystem;
@@ -21442,7 +21442,7 @@ var require_detect_libc = __commonJS({
     var versionSuffix = (s) => s.trim().split(/\s+/)[1];
     var versionFromCommand = (out) => {
       const [getconf, ldd1, ldd2] = out.split(/[\r\n]+/);
-      if (getconf && getconf.includes(GLIBC)) {
+      if (getconf && getconf.includes(GLIBC2)) {
         return versionSuffix(getconf);
       }
       if (ldd1 && ldd2 && ldd1.includes(MUSL2)) {
@@ -21479,7 +21479,7 @@ var require_detect_libc = __commonJS({
       return version2;
     };
     module2.exports = {
-      GLIBC,
+      GLIBC: GLIBC2,
       MUSL: MUSL2,
       family,
       familySync: familySync2,
@@ -22630,15 +22630,6 @@ var __awaiter3 = function(thisArg, _arguments, P, generator) {
 };
 var { chmod, copyFile, lstat, mkdir, open, readdir, rename, rm, rmdir, stat, symlink, unlink } = fs2.promises;
 var IS_WINDOWS = process.platform === "win32";
-function readlink(fsPath) {
-  return __awaiter3(this, void 0, void 0, function* () {
-    const result = yield fs2.promises.readlink(fsPath);
-    if (IS_WINDOWS && !result.endsWith("\\")) {
-      return `${result}\\`;
-    }
-    return result;
-  });
-}
 var READONLY = fs2.constants.O_RDONLY;
 function exists(fsPath) {
   return __awaiter3(this, void 0, void 0, function* () {
@@ -22761,32 +22752,6 @@ var __awaiter4 = function(thisArg, _arguments, P, generator) {
     step((generator = generator.apply(thisArg, _arguments || [])).next());
   });
 };
-function cp(source_1, dest_1) {
-  return __awaiter4(this, arguments, void 0, function* (source, dest, options = {}) {
-    const { force, recursive, copySourceDirectory } = readCopyOptions(options);
-    const destStat = (yield exists(dest)) ? yield stat(dest) : null;
-    if (destStat && destStat.isFile() && !force) {
-      return;
-    }
-    const newDest = destStat && destStat.isDirectory() && copySourceDirectory ? path2.join(dest, path2.basename(source)) : dest;
-    if (!(yield exists(source))) {
-      throw new Error(`no such file or directory: ${source}`);
-    }
-    const sourceStat = yield stat(source);
-    if (sourceStat.isDirectory()) {
-      if (!recursive) {
-        throw new Error(`Failed to copy. ${source} is a directory, but tried to copy without recursive flag.`);
-      } else {
-        yield cpDirRecursive(source, newDest, 0, force);
-      }
-    } else {
-      if (path2.relative(source, newDest) === "") {
-        throw new Error(`'${newDest}' and '${source}' are the same file`);
-      }
-      yield copyFile2(source, newDest, force);
-    }
-  });
-}
 function rmRF(inputPath) {
   return __awaiter4(this, void 0, void 0, function* () {
     if (IS_WINDOWS) {
@@ -22874,51 +22839,6 @@ function findInPath(tool) {
       }
     }
     return matches;
-  });
-}
-function readCopyOptions(options) {
-  const force = options.force == null ? true : options.force;
-  const recursive = Boolean(options.recursive);
-  const copySourceDirectory = options.copySourceDirectory == null ? true : Boolean(options.copySourceDirectory);
-  return { force, recursive, copySourceDirectory };
-}
-function cpDirRecursive(sourceDir, destDir, currentDepth, force) {
-  return __awaiter4(this, void 0, void 0, function* () {
-    if (currentDepth >= 255)
-      return;
-    currentDepth++;
-    yield mkdirP(destDir);
-    const files = yield readdir(sourceDir);
-    for (const fileName of files) {
-      const srcFile = `${sourceDir}/${fileName}`;
-      const destFile = `${destDir}/${fileName}`;
-      const srcFileStat = yield lstat(srcFile);
-      if (srcFileStat.isDirectory()) {
-        yield cpDirRecursive(srcFile, destFile, currentDepth, force);
-      } else {
-        yield copyFile2(srcFile, destFile, force);
-      }
-    }
-    yield chmod(destDir, (yield stat(sourceDir)).mode);
-  });
-}
-function copyFile2(srcFile, destFile, force) {
-  return __awaiter4(this, void 0, void 0, function* () {
-    if ((yield lstat(srcFile)).isSymbolicLink()) {
-      try {
-        yield lstat(destFile);
-        yield unlink(destFile);
-      } catch (e) {
-        if (e.code === "EPERM") {
-          yield chmod(destFile, "0666");
-          yield unlink(destFile);
-        }
-      }
-      const symlinkFull = yield readlink(srcFile);
-      yield symlink(symlinkFull, destFile, IS_WINDOWS ? "junction" : null);
-    } else if (!(yield exists(destFile)) || force) {
-      yield copyFile(srcFile, destFile);
-    }
   });
 }
 
@@ -23462,7 +23382,6 @@ var fs3 = __toESM(require("fs"), 1);
 var semver = __toESM(require_semver2(), 1);
 
 // node_modules/@actions/tool-cache/lib/tool-cache.js
-var os6 = __toESM(require("os"), 1);
 var path4 = __toESM(require("path"), 1);
 var semver2 = __toESM(require_semver2(), 1);
 var stream = __toESM(require("stream"), 1);
@@ -23684,67 +23603,6 @@ function extractTar(file_1, dest_1) {
     return dest;
   });
 }
-function cacheFile(sourceFile, targetFile, tool, version, arch3) {
-  return __awaiter8(this, void 0, void 0, function* () {
-    version = semver2.clean(version) || version;
-    arch3 = arch3 || os6.arch();
-    debug(`Caching tool ${tool} ${version} ${arch3}`);
-    debug(`source file: ${sourceFile}`);
-    if (!fs3.statSync(sourceFile).isFile()) {
-      throw new Error("sourceFile is not a file");
-    }
-    const destFolder = yield _createToolPath(tool, version, arch3);
-    const destPath = path4.join(destFolder, targetFile);
-    debug(`destination file ${destPath}`);
-    yield cp(sourceFile, destPath);
-    _completeToolPath(tool, version, arch3);
-    return destFolder;
-  });
-}
-function find(toolName, versionSpec, arch3) {
-  if (!toolName) {
-    throw new Error("toolName parameter is required");
-  }
-  if (!versionSpec) {
-    throw new Error("versionSpec parameter is required");
-  }
-  arch3 = arch3 || os6.arch();
-  if (!isExplicitVersion(versionSpec)) {
-    const localVersions = findAllVersions(toolName, arch3);
-    const match = evaluateVersions(localVersions, versionSpec);
-    versionSpec = match;
-  }
-  let toolPath = "";
-  if (versionSpec) {
-    versionSpec = semver2.clean(versionSpec) || "";
-    const cachePath = path4.join(_getCacheDirectory(), toolName, versionSpec, arch3);
-    debug(`checking cache: ${cachePath}`);
-    if (fs3.existsSync(cachePath) && fs3.existsSync(`${cachePath}.complete`)) {
-      debug(`Found tool in cache ${toolName} ${versionSpec} ${arch3}`);
-      toolPath = cachePath;
-    } else {
-      debug("not found");
-    }
-  }
-  return toolPath;
-}
-function findAllVersions(toolName, arch3) {
-  const versions = [];
-  arch3 = arch3 || os6.arch();
-  const toolPath = path4.join(_getCacheDirectory(), toolName);
-  if (fs3.existsSync(toolPath)) {
-    const children = fs3.readdirSync(toolPath);
-    for (const child2 of children) {
-      if (isExplicitVersion(child2)) {
-        const fullPath = path4.join(toolPath, child2, arch3 || "");
-        if (fs3.existsSync(fullPath) && fs3.existsSync(`${fullPath}.complete`)) {
-          versions.push(child2);
-        }
-      }
-    }
-  }
-  return versions;
-}
 function _createExtractFolder(dest) {
   return __awaiter8(this, void 0, void 0, function* () {
     if (!dest) {
@@ -23753,59 +23611,6 @@ function _createExtractFolder(dest) {
     yield mkdirP(dest);
     return dest;
   });
-}
-function _createToolPath(tool, version, arch3) {
-  return __awaiter8(this, void 0, void 0, function* () {
-    const folderPath = path4.join(_getCacheDirectory(), tool, semver2.clean(version) || version, arch3 || "");
-    debug(`destination ${folderPath}`);
-    const markerPath = `${folderPath}.complete`;
-    yield rmRF(folderPath);
-    yield rmRF(markerPath);
-    yield mkdirP(folderPath);
-    return folderPath;
-  });
-}
-function _completeToolPath(tool, version, arch3) {
-  const folderPath = path4.join(_getCacheDirectory(), tool, semver2.clean(version) || version, arch3 || "");
-  const markerPath = `${folderPath}.complete`;
-  fs3.writeFileSync(markerPath, "");
-  debug("finished caching tool");
-}
-function isExplicitVersion(versionSpec) {
-  const c = semver2.clean(versionSpec) || "";
-  debug(`isExplicit: ${c}`);
-  const valid2 = semver2.valid(c) != null;
-  debug(`explicit? ${valid2}`);
-  return valid2;
-}
-function evaluateVersions(versions, versionSpec) {
-  let version = "";
-  debug(`evaluating ${versions.length} versions`);
-  versions = versions.sort((a, b) => {
-    if (semver2.gt(a, b)) {
-      return 1;
-    }
-    return -1;
-  });
-  for (let i = versions.length - 1; i >= 0; i--) {
-    const potential = versions[i];
-    const satisfied = semver2.satisfies(potential, versionSpec);
-    if (satisfied) {
-      version = potential;
-      break;
-    }
-  }
-  if (version) {
-    debug(`matched: ${version}`);
-  } else {
-    debug("match not found");
-  }
-  return version;
-}
-function _getCacheDirectory() {
-  const cacheDirectory = process.env["RUNNER_TOOL_CACHE"] || "";
-  (0, import_assert2.ok)(cacheDirectory, "Expected RUNNER_TOOL_CACHE to be defined");
-  return cacheDirectory;
 }
 function _getTempDirectory() {
   const tempDirectory = process.env["RUNNER_TEMP"] || "";
@@ -23819,34 +23624,55 @@ function _getGlobal(key, defaultValue) {
 
 // src/nibbler.ts
 var import_detect_libc = __toESM(require_detect_libc());
-var getNibblerTool = async () => {
-  const version = getInput("nibbler-version");
-  debug(`nibbler-version: ${version}`);
-  let nibblerPath = find("nibbler", version);
-  if (!nibblerPath) {
-    const arch3 = GetArch();
-    const downloadUrl = `https://github.com/nordseth/Nibbler/releases/download/v${version}/Nibbler.${version}_${arch3}.tar.gz`;
-    info(`downloading from ${downloadUrl}`);
-    const nibblerTar = await downloadTool(downloadUrl);
-    const nibblerExtracted = await extractTar(nibblerTar);
-    nibblerPath = await cacheFile(`${nibblerExtracted}/nibbler`, "nibbler", "nibbler", version);
+var import_node_crypto = require("node:crypto");
+var import_node_fs = require("node:fs");
+var import_node_path = require("node:path");
+var releases = /* @__PURE__ */ new Map([
+  ["1.16.2", {
+    "linux-arm64": "9197855090c2f1f318cf974a4e463a766c4b14ff2ea1922fd2d2d5f245fa034b",
+    "linux-musl-arm64": "27969c51c0503c5577d2ee01cbc1e7055a1f0f3dfb7cdd635983f084a100a4dd",
+    "linux-musl-x64": "20294ea16eb671928a2987862142bd30218cef79ea1999142a71be630cda37e1",
+    "linux-x64": "d34254d56c70620af46f8d74d1bc775a2511c5b00c6e0b3bd21047637aef2b68"
+  }]
+]);
+function selectAsset(platform2, arch2, libc) {
+  if (platform2 !== "linux" || arch2 !== "x64" && arch2 !== "arm64" || libc !== import_detect_libc.GLIBC && libc !== import_detect_libc.MUSL) {
+    throw new Error(`Unsupported Nibbler platform: ${platform2}/${arch2}/${libc}`);
   }
-  debug(`nibbler-path: ${nibblerPath}`);
-  return `${nibblerPath}/nibbler`;
-};
-function GetArch() {
-  if (process.platform != "linux") {
-    return "win-x64";
-  } else {
-    const musl = (0, import_detect_libc.familySync)() == import_detect_libc.MUSL ? "musl-" : "";
-    const arch3 = process.arch == "arm64" ? "arm64" : "x64";
-    return `linux-${musl}${arch3}`;
+  return `linux-${libc === import_detect_libc.MUSL ? "musl-" : ""}${arch2}`;
+}
+async function install(version, asset, checksum, tools = { downloadTool, extractTar }) {
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+    throw new Error("Expected an exact Nibbler version (without v prefix)");
   }
+  const pinned = releases.get(version)?.[asset];
+  if (checksum && (!/^[0-9a-f]{64}$/i.test(checksum) || pinned && checksum.toLowerCase() !== pinned)) {
+    throw new Error(`Invalid or conflicting nibbler-sha256 for ${version} ${asset}`);
+  }
+  const expected = pinned || checksum.toLowerCase();
+  if (!expected) {
+    throw new Error(`No pinned digest for ${version} ${asset}; provide a trusted nibbler-sha256`);
+  }
+  const url = `https://github.com/nordseth/Nibbler/releases/download/v${version}/Nibbler.${version}_${asset}.tar.gz`;
+  const archive = await tools.downloadTool(url);
+  const hash = (0, import_node_crypto.createHash)("sha256");
+  for await (const chunk of (0, import_node_fs.createReadStream)(archive)) hash.update(chunk);
+  if (hash.digest("hex") !== expected) {
+    throw new Error(`Nibbler archive SHA-256 mismatch for ${version} ${asset}`);
+  }
+  return (0, import_node_path.join)(await tools.extractTar(archive), "nibbler");
+}
+function getNibblerTool() {
+  return install(
+    getInput("nibbler-version"),
+    selectAsset(process.platform, process.arch, (0, import_detect_libc.familySync)()),
+    getInput("nibbler-sha256")
+  );
 }
 
 // src/login-config.ts
 var import_promises = require("node:fs/promises");
-var import_node_path = require("node:path");
+var import_node_path2 = require("node:path");
 var variable = "NIBBLER_ACTION_LOGIN_DIR";
 function runnerTemp() {
   if (!process.env.RUNNER_TEMP) throw new Error("RUNNER_TEMP is required for login");
@@ -23854,13 +23680,13 @@ function runnerTemp() {
 }
 async function privateDir(name) {
   if (!/^nibbler-login-[a-zA-Z0-9]{6}$/.test(name)) throw new Error("Invalid login directory");
-  const dir = (0, import_node_path.join)(runnerTemp(), name);
+  const dir = (0, import_node_path2.join)(runnerTemp(), name);
   if (!(await (0, import_promises.lstat)(dir)).isDirectory()) throw new Error("Invalid login directory");
   return dir;
 }
 async function buildConfigArgs() {
   const name = process.env[variable];
-  return name ? [`--docker-config=${(0, import_node_path.join)(await privateDir(name), "config.json")}`] : [];
+  return name ? [`--docker-config=${(0, import_node_path2.join)(await privateDir(name), "config.json")}`] : [];
 }
 
 // src/main.ts
