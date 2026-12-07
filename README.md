@@ -121,5 +121,5 @@ Nibbler release binary. musl needs Nibbler 1.16.2 or later.
 Run `npm ci` and `npm run build`, then commit any changes under `dist/`. On pull requests,
 [`dist.yaml`](.github/workflows/dist.yaml) rebuilds the bundles and fails on drift; it does not push fixes.
 The [test workflow](.github/workflows/nibbler.yaml) exercises the committed metadata and build
-actions on Linux x64, arm64 and Alpine. On PRs and pushes to `main`, it anonymously pulls Alpine
+actions on Linux x64, arm64 and Alpine. On PRs and pushes to `main`, it anonymously pulls `mcr.microsoft.com/hello-world`
 and verifies the pushed manifest in a job-local HTTPS registry. It does not publish to GHCR.

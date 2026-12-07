@@ -41,7 +41,7 @@ jobs:
         id: nibbler
         uses: ./
         with:
-          from-image: registry.hub.docker.com/library/alpine:latest
+          from-image: mcr.microsoft.com/hello-world:latest
           to-images: ${{ steps.metadata.outputs.images }}
           labels: ${{ steps.metadata.outputs.labels }}
       - name: Verify the pushed manifest matches the action output
