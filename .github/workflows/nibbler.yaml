@@ -5,10 +5,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
-
-env:
-  dest-image: "ghcr.io/nordseth/nibbler-action"
 
 jobs:
   nibbler-test:
@@ -19,7 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # the action downloads a different Nibbler binary for each of these
           - target: linux-x64
             os: ubuntu-latest
           - target: linux-arm64
@@ -28,54 +23,33 @@ jobs:
             os: ubuntu-latest
             container: node:24-alpine
     steps:
-      - name: install git (alpine)
+      - name: Install test tools (Alpine)
         if: matrix.container != ''
-        run: apk add --no-cache git
+        run: apk add --no-cache git curl openssl ca-certificates
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      # test the action from this checkout, not @main, so a pull request tests its own code.
-      # Build dist/ here too: dist.yaml commits the rebuilt bundle with GITHUB_TOKEN, and that
-      # push doesn't trigger workflows, so the committed dist/ can lag behind src/.
-      - uses: actions/setup-node@v7
-        if: matrix.container == ''
-        with:
-          node-version: 22
-          cache: 'npm'
-          cache-dependency-path: './package-lock.json'
-      - name: build action
-        run: |
-          npm ci
-          npm run build
-          npm test
-      - name: login to ghcr.io
-        uses: ./login
-        with:
-          registry: "ghcr.io"
-          username: "USERNAME"
-          password: "${{ secrets.GITHUB_TOKEN }}"
-      - name: metadata
+          persist-credentials: false
+      - name: Start anonymous HTTPS registry
+        run: sh .github/scripts/test-registry.sh
+      - name: Generate metadata
         id: metadata
         uses: ./metadata
         with:
-          image: ${{ env.dest-image }}
+          image: localhost:5000/nibbler-test
           image-description: "This is a test image"
-      - name: build and push
+      - name: Build and push to local registry
         id: nibbler
         uses: ./
         with:
-          from-image: "registry.hub.docker.com/library/alpine:latest"
-          # one tag per target, so the matrix jobs don't overwrite each other
-          to-images: ${{ env.dest-image }}:ci-${{ matrix.target }}
+          from-image: registry.hub.docker.com/library/alpine:latest
+          to-images: ${{ steps.metadata.outputs.images }}
           labels: ${{ steps.metadata.outputs.labels }}
-      - name: check output
+      - name: Verify the pushed manifest matches the action output
         env:
           DIGEST: ${{ steps.nibbler.outputs.image-digest }}
-          IMAGES: ${{ steps.metadata.outputs.images }}
+          TAG: ${{ steps.metadata.outputs.image-tag }}
         run: |
-          echo "metadata images: $IMAGES"
-          echo "image digest: $DIGEST"
-          case "$DIGEST" in
-            sha256:*) ;;
-            *) echo "::error::no image digest from the action"; exit 1 ;;
-          esac
+          curl --cacert "$SSL_CERT_FILE" -fsS -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://localhost:5000/v2/nibbler-test/manifests/$TAG" -o "$RUNNER_TEMP/manifest"
+          actual=$(sha256sum "$RUNNER_TEMP/manifest")
+          test "$DIGEST" = "sha256:${actual%% *}"

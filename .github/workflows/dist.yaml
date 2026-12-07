@@ -1,15 +1,16 @@
 on:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -17,9 +18,13 @@ jobs:
           cache-dependency-path: './package-lock.json'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Build
-        run: npm run build
+        run: |
+          rm -rf dist
+          npm run build
+      - name: Run action tests
+        run: npm test
       - name: Guard against broken bundle
         run: |
           for f in dist/index.js dist/login/index.js dist/login/post.js dist/metadata/index.js; do
@@ -36,20 +41,11 @@ jobs:
           elif [ "$rc" -ge 2 ]; then
             echo "::error::guard grep failed with exit status $rc"; exit 1
           fi
-      - name: GIT commit and push all changed files
-        env: 
-          CI_COMMIT_MESSAGE: Continuous Integration Build Artifacts
-          CI_COMMIT_AUTHOR: github-actions[bot]
-          CI_COMMIT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      - name: Verify committed bundles are current
         run: |
-          git add dist
-
-          if [ -n "$(git diff --staged)" ]; then
-            git config --global user.name "${{ env.CI_COMMIT_AUTHOR }}"
-            git config --global user.email "${{ env.CI_COMMIT_EMAIL }}"
-            git commit -m "build ${{ env.CI_COMMIT_MESSAGE }}"
-            git push
-          else
-            echo "Working tree clean. Nothing to commit.";
+          changes=$(git status --porcelain --untracked-files=all -- dist)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            echo "::error::Run npm ci and npm run build, then commit the updated dist/."
+            exit 1
           fi
-    
