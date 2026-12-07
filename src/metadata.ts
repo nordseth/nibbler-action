@@ -1,10 +1,13 @@
 import * as core from '@actions/core'
 import * as github from '@actions/github'
-import { PullRequest, PushEvent } from '@octokit/webhooks-types'
+import { PullRequest } from '@octokit/webhooks-types'
 
 function GetTag(version: string, addLatestTag: boolean): string[] {
     if (version) {
-        return [version, 'latest']
+        if (version === 'latest' && !addLatestTag) {
+            throw new Error('version cannot be latest when latest is false')
+        }
+        return addLatestTag && version !== 'latest' ? [version, 'latest'] : [version]
     }
     else if (github.context.eventName === 'push') {
         const branchName = github.context.ref.replace('refs/heads/', '').replace('refs/tags/', '')
@@ -24,7 +27,7 @@ function GetTag(version: string, addLatestTag: boolean): string[] {
 try {
 
     const addLatestTag = core.getBooleanInput('latest')
-    const version = core.getInput('version')
+    const version = core.getInput('version', { trimWhitespace: false })
 
     const tags = GetTag(version, addLatestTag)
 
@@ -32,8 +35,14 @@ try {
         core.warning('No tag created.')
     }
     else {
+        if (!tags.every(tag => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(tag))) {
+            throw new Error('Expected a single valid image tag (maximum 128 characters)')
+        }
+        const image = core.getInput('image', { required: true })
+        if (/[,\s]/.test(image)) {
+            throw new Error('Expected one image name without commas or whitespace')
+        }
         core.setOutput('image-tag', tags[0])
-        const image = core.getInput('image')
         core.setOutput('images', tags.map(tag => `${image}:${tag}`).join(','))
 
         const labels = [

@@ -24496,7 +24496,10 @@ var context2 = new Context();
 // src/metadata.ts
 function GetTag(version, addLatestTag) {
   if (version) {
-    return [version, "latest"];
+    if (version === "latest" && !addLatestTag) {
+      throw new Error("version cannot be latest when latest is false");
+    }
+    return addLatestTag && version !== "latest" ? [version, "latest"] : [version];
   } else if (context2.eventName === "push") {
     const branchName = context2.ref.replace("refs/heads/", "").replace("refs/tags/", "");
     const sanitizedBranchName = branchName.replace(/[^a-zA-Z0-9._-]+/g, "-").toLowerCase();
@@ -24509,13 +24512,19 @@ function GetTag(version, addLatestTag) {
 }
 try {
   const addLatestTag = getBooleanInput("latest");
-  const version = getInput("version");
+  const version = getInput("version", { trimWhitespace: false });
   const tags = GetTag(version, addLatestTag);
   if (tags.length == 0) {
     warning("No tag created.");
   } else {
+    if (!tags.every((tag) => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(tag))) {
+      throw new Error("Expected a single valid image tag (maximum 128 characters)");
+    }
+    const image = getInput("image", { required: true });
+    if (/[,\s]/.test(image)) {
+      throw new Error("Expected one image name without commas or whitespace");
+    }
     setOutput("image-tag", tags[0]);
-    const image = getInput("image");
     setOutput("images", tags.map((tag) => `${image}:${tag}`).join(","));
     const labels = [
       `org.opencontainers.image.source=${context2.payload.repository?.html_url}`,

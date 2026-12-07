@@ -96,15 +96,16 @@ Without a login step, builds keep Nibbler's normal credential lookup.
 | Input | Required | Description |
 | --- | --- | --- |
 | `image` | yes | Image name without tag |
-| `version` | no | Version to use as tag. If not set, the tag comes from the event and ref |
+| `version` | no | One image tag matching `[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}`. Lists and whitespace are rejected. If omitted, the tag comes from the event and ref |
 | `image-description` | no | Value for the `org.opencontainers.image.description` label |
-| `latest` | no | Meant to control the `latest` tag next to `version`, but currently ignored |
+| `latest` | no | Add `latest` alongside an explicit version (default `true`). Does not affect event-derived tags |
 
 Tags it generates:
 
 | Event | Tags |
 | --- | --- |
-| `version` set | `<version>` and `latest` |
+| `version` set, `latest: true` | `<version>` and `latest` (only once if `version` is `latest`) |
+| `version` set, `latest: false` | `<version>` only; an explicit `version: latest` conflicts with this setting and is rejected |
 | push | `latest_<branch or tag>`, sanitized and lowercased |
 | pull request | `pr-<number>` |
 
