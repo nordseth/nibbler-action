@@ -1,18 +1,5 @@
 import * as core from '@actions/core';
-import * as exec from '@actions/exec';
-import { getNibblerTool } from './nibbler';
+import { login } from './login-config';
 
-(async () => {
-  try {
-    const nibbler = await getNibblerTool();
-
-    await exec.exec(nibbler, [
-      'login',
-      core.getInput('registry'),
-      '--username', core.getInput('username'),
-      '--password', core.getInput('password')]);
-
-  } catch (error) {
-    core.setFailed((error as Error).message);
-  }
-})();
+// Parser and filesystem errors can contain credential material.
+login().catch(() => core.setFailed('Could not prepare private Nibbler login config'));

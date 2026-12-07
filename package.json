@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "description": "Github action for [Nibbler](https://github.com/nordseth/Nibbler)",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/login.test.cjs",
     "typecheck": "tsc --noEmit",
     "build:main": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/index.js",
-    "build:login": "esbuild src/login.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/login/index.js",
+    "build:login": "esbuild index=src/login.ts post=src/post-login.ts --bundle --platform=node --target=node20 --format=cjs --outdir=dist/login",
     "build:metadata": "esbuild src/metadata.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/metadata/index.js",
     "build": "npm run typecheck && concurrently 'npm:build:main' 'npm:build:login' 'npm:build:metadata'"
   },

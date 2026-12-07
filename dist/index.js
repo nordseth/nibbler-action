@@ -21176,7 +21176,7 @@ var require_filesystem = __commonJS({
       });
       return buffer.subarray(0, bytesRead);
     };
-    var readFile = (path5) => new Promise((resolve2, reject) => {
+    var readFile2 = (path5) => new Promise((resolve2, reject) => {
       fs5.open(path5, "r", (err, fd) => {
         if (err) {
           reject(err);
@@ -21194,7 +21194,7 @@ var require_filesystem = __commonJS({
       LDD_PATH,
       SELF_PATH,
       readFileSync,
-      readFile
+      readFile: readFile2
     };
   }
 });
@@ -21242,7 +21242,7 @@ var require_detect_libc = __commonJS({
     "use strict";
     var childProcess = require("child_process");
     var { isLinux, getReport } = require_process();
-    var { LDD_PATH, SELF_PATH, readFile, readFileSync } = require_filesystem();
+    var { LDD_PATH, SELF_PATH, readFile: readFile2, readFileSync } = require_filesystem();
     var { interpreterPath } = require_elf();
     var cachedFamilyInterpreter;
     var cachedFamilyFilesystem;
@@ -21322,7 +21322,7 @@ var require_detect_libc = __commonJS({
       }
       cachedFamilyFilesystem = null;
       try {
-        const lddContent = await readFile(LDD_PATH);
+        const lddContent = await readFile2(LDD_PATH);
         cachedFamilyFilesystem = getFamilyFromLddContent(lddContent);
       } catch (e) {
       }
@@ -21346,7 +21346,7 @@ var require_detect_libc = __commonJS({
       }
       cachedFamilyInterpreter = null;
       try {
-        const selfContent = await readFile(SELF_PATH);
+        const selfContent = await readFile2(SELF_PATH);
         const path5 = interpreterPath(selfContent);
         cachedFamilyInterpreter = familyFromInterpreterPath(path5);
       } catch (e) {
@@ -21408,7 +21408,7 @@ var require_detect_libc = __commonJS({
       }
       cachedVersionFilesystem = null;
       try {
-        const lddContent = await readFile(LDD_PATH);
+        const lddContent = await readFile2(LDD_PATH);
         const versionMatch = lddContent.match(RE_GLIBC_VERSION);
         if (versionMatch) {
           cachedVersionFilesystem = versionMatch[1];
@@ -23844,6 +23844,25 @@ function GetArch() {
   }
 }
 
+// src/login-config.ts
+var import_promises = require("node:fs/promises");
+var import_node_path = require("node:path");
+var variable = "NIBBLER_ACTION_LOGIN_DIR";
+function runnerTemp() {
+  if (!process.env.RUNNER_TEMP) throw new Error("RUNNER_TEMP is required for login");
+  return process.env.RUNNER_TEMP;
+}
+async function privateDir(name) {
+  if (!/^nibbler-login-[a-zA-Z0-9]{6}$/.test(name)) throw new Error("Invalid login directory");
+  const dir = (0, import_node_path.join)(runnerTemp(), name);
+  if (!(await (0, import_promises.lstat)(dir)).isDirectory()) throw new Error("Invalid login directory");
+  return dir;
+}
+async function buildConfigArgs() {
+  const name = process.env[variable];
+  return name ? [`--docker-config=${(0, import_node_path.join)(await privateDir(name), "config.json")}`] : [];
+}
+
 // src/main.ts
 var import_fs2 = require("fs");
 function CreateNibblerArgs() {
@@ -23887,7 +23906,7 @@ function CreateNibblerArgs() {
 (async () => {
   try {
     const nibbler = await getNibblerTool();
-    const args = CreateNibblerArgs();
+    const args = [...CreateNibblerArgs(), ...await buildConfigArgs()];
     await exec(nibbler, args);
     const digest = await import_fs2.promises.readFile("image-digest", "utf-8");
     setOutput("image-digest", digest);
