@@ -27,7 +27,7 @@ inputs:
     required: false
   nibbler-version:
     description: 'version of nibbler to use'
-    default: '1.17.0'
+    default: '1.17.1'
     required: true
   nibbler-sha256:
     description: 'Trusted SHA-256 of the platform-specific release archive (required for versions without a bundled pin)'
