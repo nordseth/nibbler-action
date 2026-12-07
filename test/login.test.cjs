@@ -26,7 +26,7 @@ function fixture(t) {
   fs.writeFileSync(homeConfig, '{"untouched":true}');
 
   function run(entry, extra = {}) {
-    const result = spawnSync(process.execPath, [path.join(dist, entry)], {
+    const result = spawnSync(process.execPath, [path.resolve(dist, entry)], {
       cwd: root, env: { ...env, ...extra }, encoding: 'utf8',
     });
     assert.ifError(result.error);
@@ -48,25 +48,34 @@ function fixture(t) {
   return { root, env, run, login, homeConfig };
 }
 
-function installBuildProbe(root, env) {
-  const cached = path.join(env.RUNNER_TOOL_CACHE, 'nibbler', '1.16.2', process.arch);
-  fs.mkdirSync(cached, { recursive: true });
-  fs.writeFileSync(`${cached}.complete`, '');
+async function installBuildProbe(root) {
+  const probe = path.join(root, process.platform === 'win32' ? 'nibbler.cmd' : 'nibbler');
   const body = `require('node:fs').writeFileSync('argv.json', JSON.stringify(process.argv.slice(2)));
 require('node:fs').writeFileSync('image-digest', 'digest');`;
   if (process.platform === 'win32') {
-    fs.writeFileSync(path.join(cached, 'probe.cjs'), body);
-    fs.writeFileSync(path.join(cached, 'nibbler.cmd'), `@"${process.execPath}" "%~dp0probe.cjs" %*\r\n`);
+    fs.writeFileSync(path.join(root, 'probe.cjs'), body);
+    fs.writeFileSync(probe, `@"${process.execPath}" "%~dp0probe.cjs" %*\r\n`);
   } else {
-    fs.writeFileSync(path.join(cached, 'nibbler'), `#!/usr/bin/env node\n${body}`, { mode: 0o700 });
+    fs.writeFileSync(probe, `#!/usr/bin/env node\n${body}`, { mode: 0o700 });
   }
-  return () => JSON.parse(fs.readFileSync(path.join(root, 'argv.json'), 'utf8'));
+  // Substitute only the installer in a test bundle; production never executes a cached probe.
+  const entry = path.join(root, 'build.cjs');
+  await require('esbuild').build({
+    entryPoints: [path.resolve(__dirname, '../src/main.ts')], outfile: entry, bundle: true, platform: 'node',
+    plugins: [{ name: 'fixture-installer', setup(build) {
+      build.onResolve({ filter: /^\.\/nibbler$/ }, () => ({ path: 'installer', namespace: 'fixture' }));
+      build.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
+        contents: `export const getNibblerTool = async () => ${JSON.stringify(probe)};`,
+      }));
+    } }],
+  });
+  return { entry, argv: () => JSON.parse(fs.readFileSync(path.join(root, 'argv.json'), 'utf8')) };
 }
 
-test('build uses only the job config; repeated logins merge and the owner cleans up', t => {
+test('build uses only the job config; repeated logins merge and the owner cleans up', async t => {
   const { root, env, run, login, homeConfig } = fixture(t);
-  const argv = installBuildProbe(root, env);
-  assert.equal(run('index.js').status, 0);
+  const { entry, argv } = await installBuildProbe(root);
+  assert.equal(run(entry).status, 0);
   assert.ok(!argv().some(arg => arg.startsWith('--docker-config')));
 
   const first = login('one.example');
@@ -90,7 +99,7 @@ test('build uses only the job config; repeated logins merge and the owner cleans
   assert.equal(run('login/post.js').status, 0);
   const { auths } = JSON.parse(fs.readFileSync(config, 'utf8'));
   assert.ok(auths['one.example'].auth === replacement.auth && auths['two.example'].auth === second.auth);
-  assert.equal(run('index.js').status, 0);
+  assert.equal(run(entry).status, 0);
   assert.ok(argv().includes(`--docker-config=${config}`));
 
   assert.equal(run('login/post.js', { STATE_loginDir: ownerState }).status, 0);

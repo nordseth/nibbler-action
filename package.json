@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Github action for [Nibbler](https://github.com/nordseth/Nibbler)",
   "scripts": {
-    "test": "node --test",
+    "test": "esbuild tests/installer.test.ts --bundle --platform=node --target=node20 --format=cjs --outfile=.cache/installer.test.cjs && node --test test/login.test.cjs test/metadata.test.cjs .cache/installer.test.cjs",
     "typecheck": "tsc --noEmit",
     "build:main": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/index.js",
     "build:login": "esbuild index=src/login.ts post=src/post-login.ts --bundle --platform=node --target=node20 --format=cjs --outdir=dist/login",

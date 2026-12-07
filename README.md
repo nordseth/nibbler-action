@@ -7,13 +7,15 @@ The repo has three actions:
 
 | Action | What it does |
 | --- | --- |
-| `nordseth/nibbler-action@main` | Downloads Nibbler, builds the image and pushes it |
-| `nordseth/nibbler-action/login@main` | Stores registry credentials for Nibbler builds in this job |
-| `nordseth/nibbler-action/metadata@main` | Generates image tags and OCI labels from the event and ref |
+| `nordseth/nibbler-action` | Downloads Nibbler, builds the image and pushes it |
+| `nordseth/nibbler-action/login` | Stores registry credentials for Nibbler builds in this job |
+| `nordseth/nibbler-action/metadata` | Generates image tags and OCI labels from the event and ref |
 
 ## Example
 
-Publish a .NET app and push it to ghcr.io:
+Publish a .NET app and push it to ghcr.io. Replace each `<reviewed-action-sha>` with the same
+full 40-character commit SHA of this action that includes artifact verification. A branch or
+movable tag does not pin the installer or its checksum table.
 
 ```yaml
 permissions:
@@ -21,14 +23,14 @@ permissions:
   packages: write
 
 steps:
-  - uses: actions/checkout@v7
-  - uses: actions/setup-dotnet@v6
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+  - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
     with:
       dotnet-version: 11.0.x
   - run: dotnet publish MyApp -o artifacts
 
   - name: login
-    uses: nordseth/nibbler-action/login@main
+    uses: nordseth/nibbler-action/login@<reviewed-action-sha>
     with:
       registry: ghcr.io
       username: ${{ github.actor }}
@@ -36,14 +38,14 @@ steps:
 
   - name: metadata
     id: metadata
-    uses: nordseth/nibbler-action/metadata@main
+    uses: nordseth/nibbler-action/metadata@<reviewed-action-sha>
     with:
       image: ghcr.io/${{ github.repository }}
       image-description: My app
 
   - name: build and push
     id: nibbler
-    uses: nordseth/nibbler-action@main
+    uses: nordseth/nibbler-action@<reviewed-action-sha>
     with:
       from-image: mcr.microsoft.com/dotnet/aspnet:11.0
       to-images: ${{ steps.metadata.outputs.images }}
@@ -71,6 +73,7 @@ steps:
 | `cmd` | no | Image cmd |
 | `user` | no | User inside the image |
 | `nibbler-version` | no | Nibbler version to download (default `1.16.2`) |
+| `nibbler-sha256` | conditional | Trusted SHA-256 of the selected archive; required for unlisted versions |
 
 Output: `image-digest`, the digest of the pushed image.
 
@@ -116,6 +119,25 @@ Outputs: `image-tag` (the first tag), `images` (`image:tag` list for `to-images`
 
 The action runs on Linux x64 and arm64, with glibc or musl (Alpine). It downloads the matching
 Nibbler release binary. musl needs Nibbler 1.16.2 or later.
+
+Each build downloads a fresh archive and verifies its SHA-256 **before extraction**.
+Login does not download the CLI. The build never reuses a runner-cached executable and pins all four
+Linux archives for `1.16.2`. To select an unlisted version, set `nibbler-version` and a
+reviewed `nibbler-sha256` (64 hex characters) for the exact architecture and libc on the
+build step. Store these values in trusted workflow code, not PR inputs or a runtime checksum
+lookup. A supplied checksum cannot override a bundled pin.
+
+To update the pins, review the [official CLI release](https://github.com/nordseth/Nibbler/releases)
+and read its archive digests, for example:
+
+```sh
+gh api repos/nordseth/Nibbler/releases/tags/v1.16.2 --jq '.assets[] | [.name, .digest] | @tsv'
+```
+
+Match each exact `.tar.gz` filename to its `linux-*` target and copy the hex part of its
+`sha256:` digest into `src/nibbler.ts`. Do not accept missing digests. If changing the default,
+update the build action manifest and this README. Run `npm ci`, `npm run build` and `npm test`,
+review and commit the regenerated `dist/`, then update consumers to the reviewed action SHA.
 
 ## Development
 
