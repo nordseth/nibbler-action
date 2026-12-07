@@ -2,10 +2,10 @@ name: 'Nibbler Metadata'
 description: 'Metadata generator for Nibbler'
 inputs:
   version:
-    description: 'Version to use as tag. If not provided the tag will be generated from event and ref'
+    description: 'One valid image tag (up to 128 characters). If omitted, use the event and ref.'
     required: false
   latest:
-    description: 'Add latest with version'
+    description: 'Allow latest and add it alongside an explicit version. Does not affect event-derived tags.'
     default: true
     required: true
   image:
