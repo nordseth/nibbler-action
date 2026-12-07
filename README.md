@@ -72,7 +72,7 @@ steps:
 | `entrypoint` | no | Image entrypoint |
 | `cmd` | no | Image cmd |
 | `user` | no | User inside the image |
-| `nibbler-version` | no | Nibbler version to download (default `1.16.2`) |
+| `nibbler-version` | no | Nibbler version to download (default `1.17.0`) |
 | `nibbler-sha256` | conditional | Trusted SHA-256 of the selected archive; required for unlisted versions |
 
 Output: `image-digest`, the digest of the pushed image.
@@ -122,7 +122,7 @@ Nibbler release binary. musl needs Nibbler 1.16.2 or later.
 
 Each build downloads a fresh archive and verifies its SHA-256 **before extraction**.
 Login does not download the CLI. The build never reuses a runner-cached executable and pins all four
-Linux archives for `1.16.2`. To select an unlisted version, set `nibbler-version` and a
+Linux archives for `1.17.0` and `1.16.2`. To select an unlisted version, set `nibbler-version` and a
 reviewed `nibbler-sha256` (64 hex characters) for the exact architecture and libc on the
 build step. Store these values in trusted workflow code, not PR inputs or a runtime checksum
 lookup. A supplied checksum cannot override a bundled pin.
@@ -131,7 +131,7 @@ To update the pins, review the [official CLI release](https://github.com/nordset
 and read its archive digests, for example:
 
 ```sh
-gh api repos/nordseth/Nibbler/releases/tags/v1.16.2 --jq '.assets[] | [.name, .digest] | @tsv'
+gh api repos/nordseth/Nibbler/releases/tags/v1.17.0 --jq '.assets[] | [.name, .digest] | @tsv'
 ```
 
 Match each exact `.tar.gz` filename to its `linux-*` target and copy the hex part of its

@@ -8,6 +8,12 @@ import { join } from 'node:path';
 type Asset = `linux-${'' | 'musl-'}${'x64' | 'arm64'}`;
 
 const releases = new Map<string, Record<Asset, string>>([
+    ['1.17.0', {
+        'linux-arm64': 'dfdf0d670b31035745067a8c1181d09139df6ec2bccb470b2f14b71baac3606d',
+        'linux-musl-arm64': '9cd6e619ec37cf58da3c2779d069c8727059ddc8ac49a2393a435cdb98ace2fe',
+        'linux-musl-x64': '0cdc40ce6c9a1a886313e972bc0b1228c4ab9414bbd016b9ff0328684f92b739',
+        'linux-x64': 'b40837896185f93cb423b65a626b303f83ca97b6527271357cfa64d913b60711',
+    }],
     ['1.16.2', {
         'linux-arm64': '9197855090c2f1f318cf974a4e463a766c4b14ff2ea1922fd2d2d5f245fa034b',
         'linux-musl-arm64': '27969c51c0503c5577d2ee01cbc1e7055a1f0f3dfb7cdd635983f084a100a4dd',
