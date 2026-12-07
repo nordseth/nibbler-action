@@ -2,13 +2,13 @@ import * as core from '@actions/core';
 import * as exec from '@actions/exec';
 import { getNibblerTool } from './nibbler';
 import { buildConfigArgs } from './login-config';
-import { promises as fs } from "fs";
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 
 function CreateNibblerArgs() {
   const args = [
     '--from-image', core.getInput('from-image'),
     '--to-images', core.getInput('to-images'),
-    '--digest-file=image-digest',
     '-v'
   ];
 
@@ -53,10 +53,16 @@ function CreateNibblerArgs() {
     const nibbler = await getNibblerTool();
     const args = [...CreateNibblerArgs(), ...await buildConfigArgs()];
 
-    await exec.exec(nibbler, args);
-
-    const digest = await fs.readFile('image-digest', 'utf-8');
-    core.setOutput('image-digest', digest)
+    const temp = process.env.RUNNER_TEMP;
+    if (!temp || !isAbsolute(temp)) throw new Error('RUNNER_TEMP must be an absolute path');
+    const dir = await mkdtemp(join(temp, 'nibbler-digest-'));
+    try {
+      const file = join(dir, 'image-digest');
+      await exec.exec(nibbler, [...args, `--digest-file=${file}`]);
+      core.setOutput('image-digest', await readFile(file, 'utf8'));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   } catch (error) {
     core.setFailed((error as Error).message);
   }

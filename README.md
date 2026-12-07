@@ -75,7 +75,9 @@ steps:
 | `nibbler-version` | no | Nibbler version to download (default `1.17.1`) |
 | `nibbler-sha256` | conditional | Trusted SHA-256 of the selected archive; required for unlisted versions |
 
-Output: `image-digest`, the digest of the pushed image.
+Output: `image-digest`, the digest of the pushed image. Read it as
+`${{ steps.<step-id>.outputs.image-digest }}`. The build no longer writes an `image-digest`
+file in the checkout; workflows that read that file directly should use the step output instead.
 
 ### login
 

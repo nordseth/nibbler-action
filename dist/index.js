@@ -21164,27 +21164,27 @@ var require_process = __commonJS({
 var require_filesystem = __commonJS({
   "node_modules/detect-libc/lib/filesystem.js"(exports2, module2) {
     "use strict";
-    var fs5 = require("fs");
+    var fs4 = require("fs");
     var LDD_PATH = "/usr/bin/ldd";
     var SELF_PATH = "/proc/self/exe";
     var MAX_LENGTH = 2048;
     var readFileSync = (path5) => {
-      const fd = fs5.openSync(path5, "r");
+      const fd = fs4.openSync(path5, "r");
       const buffer = Buffer.alloc(MAX_LENGTH);
-      const bytesRead = fs5.readSync(fd, buffer, 0, MAX_LENGTH, 0);
-      fs5.close(fd, () => {
+      const bytesRead = fs4.readSync(fd, buffer, 0, MAX_LENGTH, 0);
+      fs4.close(fd, () => {
       });
       return buffer.subarray(0, bytesRead);
     };
-    var readFile2 = (path5) => new Promise((resolve2, reject) => {
-      fs5.open(path5, "r", (err, fd) => {
+    var readFile3 = (path5) => new Promise((resolve2, reject) => {
+      fs4.open(path5, "r", (err, fd) => {
         if (err) {
           reject(err);
         } else {
           const buffer = Buffer.alloc(MAX_LENGTH);
-          fs5.read(fd, buffer, 0, MAX_LENGTH, 0, (_, bytesRead) => {
+          fs4.read(fd, buffer, 0, MAX_LENGTH, 0, (_, bytesRead) => {
             resolve2(buffer.subarray(0, bytesRead));
-            fs5.close(fd, () => {
+            fs4.close(fd, () => {
             });
           });
         }
@@ -21194,7 +21194,7 @@ var require_filesystem = __commonJS({
       LDD_PATH,
       SELF_PATH,
       readFileSync,
-      readFile: readFile2
+      readFile: readFile3
     };
   }
 });
@@ -21242,7 +21242,7 @@ var require_detect_libc = __commonJS({
     "use strict";
     var childProcess = require("child_process");
     var { isLinux, getReport } = require_process();
-    var { LDD_PATH, SELF_PATH, readFile: readFile2, readFileSync } = require_filesystem();
+    var { LDD_PATH, SELF_PATH, readFile: readFile3, readFileSync } = require_filesystem();
     var { interpreterPath } = require_elf();
     var cachedFamilyInterpreter;
     var cachedFamilyFilesystem;
@@ -21322,7 +21322,7 @@ var require_detect_libc = __commonJS({
       }
       cachedFamilyFilesystem = null;
       try {
-        const lddContent = await readFile2(LDD_PATH);
+        const lddContent = await readFile3(LDD_PATH);
         cachedFamilyFilesystem = getFamilyFromLddContent(lddContent);
       } catch (e) {
       }
@@ -21346,7 +21346,7 @@ var require_detect_libc = __commonJS({
       }
       cachedFamilyInterpreter = null;
       try {
-        const selfContent = await readFile2(SELF_PATH);
+        const selfContent = await readFile3(SELF_PATH);
         const path5 = interpreterPath(selfContent);
         cachedFamilyInterpreter = familyFromInterpreterPath(path5);
       } catch (e) {
@@ -21408,7 +21408,7 @@ var require_detect_libc = __commonJS({
       }
       cachedVersionFilesystem = null;
       try {
-        const lddContent = await readFile2(LDD_PATH);
+        const lddContent = await readFile3(LDD_PATH);
         const versionMatch = lddContent.match(RE_GLIBC_VERSION);
         if (versionMatch) {
           cachedVersionFilesystem = versionMatch[1];
@@ -23702,14 +23702,14 @@ async function buildConfigArgs() {
 }
 
 // src/main.ts
-var import_fs2 = require("fs");
+var import_promises2 = require("node:fs/promises");
+var import_node_path3 = require("node:path");
 function CreateNibblerArgs() {
   const args = [
     "--from-image",
     getInput("from-image"),
     "--to-images",
     getInput("to-images"),
-    "--digest-file=image-digest",
     "-v"
   ];
   const artifacts = getInput("artifacts");
@@ -23745,9 +23745,16 @@ function CreateNibblerArgs() {
   try {
     const nibbler = await getNibblerTool();
     const args = [...CreateNibblerArgs(), ...await buildConfigArgs()];
-    await exec(nibbler, args);
-    const digest = await import_fs2.promises.readFile("image-digest", "utf-8");
-    setOutput("image-digest", digest);
+    const temp = process.env.RUNNER_TEMP;
+    if (!temp || !(0, import_node_path3.isAbsolute)(temp)) throw new Error("RUNNER_TEMP must be an absolute path");
+    const dir = await (0, import_promises2.mkdtemp)((0, import_node_path3.join)(temp, "nibbler-digest-"));
+    try {
+      const file = (0, import_node_path3.join)(dir, "image-digest");
+      await exec(nibbler, [...args, `--digest-file=${file}`]);
+      setOutput("image-digest", await (0, import_promises2.readFile)(file, "utf8"));
+    } finally {
+      await (0, import_promises2.rm)(dir, { recursive: true, force: true });
+    }
   } catch (error2) {
     setFailed(error2.message);
   }

@@ -51,7 +51,9 @@ function fixture(t) {
 async function installBuildProbe(root) {
   const probe = path.join(root, process.platform === 'win32' ? 'nibbler.cmd' : 'nibbler');
   const body = `require('node:fs').writeFileSync('argv.json', JSON.stringify(process.argv.slice(2)));
-require('node:fs').writeFileSync('image-digest', 'digest');`;
+const file = process.argv.find(arg => arg.startsWith('--digest-file=')).slice('--digest-file='.length);
+require('node:fs').writeFileSync(file, 'digest');
+if (process.env.PROBE_FAIL) process.exitCode = 1;`;
   if (process.platform === 'win32') {
     fs.writeFileSync(path.join(root, 'probe.cjs'), body);
     fs.writeFileSync(probe, `@"${process.execPath}" "%~dp0probe.cjs" %*\r\n`);
@@ -71,6 +73,27 @@ require('node:fs').writeFileSync('image-digest', 'digest');`;
   });
   return { entry, argv: () => JSON.parse(fs.readFileSync(path.join(root, 'argv.json'), 'utf8')) };
 }
+
+test('build reports the digest without touching the workspace file and cleans up on success or failure', async t => {
+  const { root, env, run } = fixture(t);
+  const { entry, argv } = await installBuildProbe(root);
+  const existing = path.join(root, 'image-digest');
+  fs.writeFileSync(existing, 'keep');
+  const paths = [];
+  for (const fail of [false, true]) {
+    fs.writeFileSync(env.GITHUB_OUTPUT, '');
+    assert.equal(run(entry, fail ? { PROBE_FAIL: '1' } : {}).status, fail ? 1 : 0);
+    const file = argv().find(arg => arg.startsWith('--digest-file=')).slice('--digest-file='.length);
+    assert.equal(path.dirname(path.dirname(file)), env.RUNNER_TEMP);
+    paths.push(file);
+    assert.deepEqual(fs.readdirSync(env.RUNNER_TEMP), []);
+    assert.equal(fs.readFileSync(existing, 'utf8'), 'keep');
+    const output = fs.readFileSync(env.GITHUB_OUTPUT, 'utf8');
+    if (fail) assert.equal(output, '');
+    else assert.match(output, /^image-digest<<([^\r\n]+)\r?\ndigest\r?\n\1\r?\n$/);
+  }
+  assert.notEqual(paths[0], paths[1]);
+});
 
 test('build uses only the job config; repeated logins merge and the owner cleans up', async t => {
   const { root, env, run, login, homeConfig } = fixture(t);
