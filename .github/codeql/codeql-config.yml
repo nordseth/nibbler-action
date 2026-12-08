@@ -1,0 +1,6 @@
+name: nibbler-action CodeQL config
+
+# dist/ is the esbuild bundle generated from src/ (checked by dist.yaml). Its alerts point at
+# vendored dependency code, not at this repo's source, so scan src/ and test/ only.
+paths-ignore:
+  - dist
